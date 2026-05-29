@@ -240,16 +240,16 @@ mod tests {
             0xae, 0x42, 0x60, 0x82, // CRC
         ];
         let path = dir.join("test.png");
-        std::fs::write(&path, png_bytes).expect("write png");
+        std::fs::write(&path, png_bytes).expect("write png"); // allowlist: test-code
         path
     }
 
     #[test]
     fn build_vision_request_encodes_image() {
-        let dir = TempDir::new().expect("temp dir");
+        let dir = TempDir::new().expect("temp dir"); // allowlist: test-code
         let png = make_tiny_png(dir.path());
         let req = build_vision_request(&png, "what do you see?", None, MODEL_SONNET)
-            .expect("build request");
+            .expect("build request"); // allowlist: test-code
         assert_eq!(req.model, MODEL_SONNET);
         assert_eq!(req.max_tokens, 1024);
         assert!(req.system.is_none());
@@ -265,10 +265,10 @@ mod tests {
 
     #[test]
     fn build_vision_request_with_system_prompt() {
-        let dir = TempDir::new().expect("temp dir");
+        let dir = TempDir::new().expect("temp dir"); // allowlist: test-code
         let png = make_tiny_png(dir.path());
         let req = build_vision_request(&png, "describe", Some(OCR_SYSTEM_PROMPT), MODEL_SONNET)
-            .expect("build request");
+            .expect("build request"); // allowlist: test-code
         assert_eq!(req.system.as_deref(), Some(OCR_SYSTEM_PROMPT));
     }
 
@@ -287,7 +287,7 @@ mod tests {
     #[test]
     fn find_response_parses_found_true() {
         let json = r#"{"found": true, "where_natural_language": "top-left corner"}"#;
-        let parsed: serde_json::Value = serde_json::from_str(json).expect("parse");
+        let parsed: serde_json::Value = serde_json::from_str(json).expect("parse"); // allowlist: test-code
         assert_eq!(parsed["found"], true);
         assert_eq!(parsed["where_natural_language"], "top-left corner");
     }
