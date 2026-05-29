@@ -1,0 +1,132 @@
+{
+  "schema": "autobuilder.intent_card.v1",
+  "prd_source": "/home/jsy/wintermute/autobuilder/PRD-wintermute-screen-narrate.md",
+  "intent_slug": "wintermute-screen-narrate",
+  "root_motivation": "Provide a Claude vision fallback so the wintermute brain can answer questions about rasterized screen content (video, PDFs, canvas-heavy apps) that AT-SPI a11y trees cannot describe, enabling a user with low vision or literacy limitations to get spoken descriptions of any screen surface.",
+  "user_persona": "Joe Yen (jsy) running the wintermute brain on an Arch Linux X11 desktop; also caregivers who configure daily call budgets. The binary runs as a daemon invoked by the brain whenever wm-desktop's a11y tree is empty or thin.",
+  "unfakeable_metric": {
+    "name": "acceptance_tests_passing_count",
+    "lower_is_better": false,
+    "harness_command": "scripts/run-metrics.sh",
+    "target": 7
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "level": "MUST",
+      "description": "screenshot subcommand: capture focused window and return PNG path. Uses xdotool to get geometry, scrot to capture. Output is JSON {path: string}.",
+      "test": "tests/acceptance_ac1.rs — integration test: invoke binary with screenshot subcommand, verify JSON response with 'path' key pointing to an existing .png file"
+    },
+    {
+      "id": "AC2",
+      "level": "MUST",
+      "description": "describe subcommand: captures screenshot then POSTs to Anthropic messages API with user prompt. Returns JSON {text: string, model: string, latency_ms: number}. Requires ANTHROPIC_API_KEY env var.",
+      "test": "tests/acceptance_ac2.rs — unit tests for request construction; mock HTTP tests for response parsing; integration test gated by ANTHROPIC_API_KEY env var presence"
+    },
+    {
+      "id": "AC3",
+      "level": "MUST",
+      "description": "read_text subcommand: calls describe with an OCR-flavored system prompt ('Read and transcribe all text visible in this image'). Returns JSON {text: string}.",
+      "test": "tests/acceptance_ac3.rs — unit test verifies read_text uses correct OCR system prompt; CLI arg parsing test"
+    },
+    {
+      "id": "AC4",
+      "level": "MUST",
+      "description": "find_in_image subcommand: calls describe with a spatial prompt and parses response into {found: bool, where_natural_language: string}.",
+      "test": "tests/acceptance_ac4.rs — unit test for JSON output shape; mock response parsing test"
+    },
+    {
+      "id": "AC5",
+      "level": "MUST",
+      "description": "region defaults to focused window via xdotool; explicit {x,y,w,h} overrides; region:screen captures full screen only when explicitly specified or config flag set. No full-screen by default.",
+      "test": "tests/acceptance_ac5.rs — unit tests for region resolution logic; verify default is focused-window-only"
+    },
+    {
+      "id": "AC6",
+      "level": "MUST",
+      "description": "Screenshots written to /tmp/wm-screen-shots/ as <timestamp>.png; janitor coroutine deletes files older than 60s. After 65s, prior screenshot must be gone.",
+      "test": "tests/acceptance_ac6.rs — unit test janitor age-filter logic with mock filesystem timestamps"
+    },
+    {
+      "id": "AC7",
+      "level": "MUST",
+      "description": "Daily soft budget from ~/.config/wintermute/screen-narrate.toml (default 100 calls/day). 101st call same day returns JSON {error: 'budget_exceeded', used: N, limit: N}. Budget counter persists to ~/.local/share/wintermute/screen-narrate-budget.json.",
+      "test": "tests/acceptance_ac7.rs — unit test budget counter logic; verify 101st call returns budget_exceeded without making API call"
+    },
+    {
+      "id": "AC8",
+      "level": "SHOULD",
+      "description": "Cost telemetry: each API call logs {tokens_in, tokens_out, model, latency_ms, subject:'self'} as a JSONL line to ~/.local/share/wintermute/screen-narrate-telemetry.jsonl.",
+      "test": "tests/acceptance_ac8.rs — unit test telemetry log entry format and file append behavior"
+    },
+    {
+      "id": "AC9",
+      "level": "MAY",
+      "description": "Model selection: default claude-sonnet-4-5, opt-up via --model opus CLI flag for vision-heavy queries.",
+      "test": "tests/acceptance_ac9.rs — CLI arg parsing test verifies default and --model flag"
+    }
+  ],
+  "scope": [
+    "Rust CLI binary wm-screen-narrate with subcommands: screenshot, describe, read_text, find_in_image",
+    "X11 focused-window capture via xdotool + scrot (grim if present on Wayland)",
+    "Anthropic messages API calls with base64-encoded PNG as image_url content block",
+    "JSON output on stdout for all subcommands (brain-parseable)",
+    "Daily call budget enforcement from TOML config",
+    "Screenshot temp-file janitor (60s TTL in /tmp/wm-screen-shots/)",
+    "JSONL telemetry logging for cost tracking",
+    "Region selection: focused window (default), explicit geometry, full-screen (opt-in)"
+  ],
+  "non_goals": [
+    "Not a real-time screen reader — single-shot capture+describe per invocation",
+    "Not a GUI daemon with persistent display socket — headless CLI only",
+    "Not an AT-SPI / wm-desktop replacement — image fallback only",
+    "Not a streaming response handler — full API response before returning",
+    "Not Wayland-native — grim support is a best-effort codepath; X11 via scrot is canonical",
+    "Not a conversation memory layer — each call is stateless, recall integration is external",
+    "Not responsible for TTS/speech output — brain handles dialog; this returns text JSON"
+  ],
+  "hard_constraints": {
+    "rust_edition": "2024",
+    "target_kind": "cli",
+    "deny_unsafe": true,
+    "max_deps": 20,
+    "msrv": "1.85",
+    "additional": {
+      "network_required": "Anthropic API calls require network; acceptance tests gated by ANTHROPIC_API_KEY env var",
+      "external_binaries": "scrot and xdotool must be present on PATH at runtime; grim optional"
+    }
+  },
+  "five_whys_trace": [
+    {
+      "why": 1,
+      "q": "Why do we need a screen-capture + Claude-vision tool?",
+      "a": "The wm-brain's AT-SPI a11y path returns empty trees for rasterized content (YouTube canvas, PDF renders, Steam UI) — there is no structured text to describe."
+    },
+    {
+      "why": 2,
+      "q": "Why can't the brain fall back to another text source?",
+      "a": "For video thumbnails, scanned documents, and games, there IS no text source — the content only exists as pixels."
+    },
+    {
+      "why": 3,
+      "q": "Why must this be a Rust CLI rather than a Python script?",
+      "a": "It will live in ~/wintermute and be invoked by the brain on every a11y-thin turn; startup latency matters and the ecosystem constraint is Rust."
+    },
+    {
+      "why": 4,
+      "q": "Why does the budget cap matter?",
+      "a": "Vision tokens cost ~10x text tokens; without a daily cap a misconfigured brain loop could run up significant API spend overnight."
+    }
+  ],
+  "ambiguities_resolved": [
+    {
+      "question": "Should tests/acceptance_ac2.rs require a live Anthropic API key?",
+      "resolution": "Live API test is gated by ANTHROPIC_API_KEY env var presence (#[ignore] if absent). Unit tests for request construction and response parsing use mocked HTTP."
+    },
+    {
+      "question": "Where does the budget counter file live?",
+      "resolution": "~/.local/share/wintermute/screen-narrate-budget.json; created on first call if absent."
+    }
+  ],
+  "created_at": "2026-05-29T00:00:00Z"
+}

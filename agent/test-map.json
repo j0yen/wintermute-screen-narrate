@@ -1,0 +1,15 @@
+{
+  "schema": "autobuilder.test_map.v1",
+  "intent_slug": "wintermute-screen-narrate",
+  "ac_test_files": [
+    {"ac_id": "AC1", "level": "MUST", "file": "tests/acceptance_ac1.rs", "description": "screenshot subcommand returns JSON with valid PNG path"},
+    {"ac_id": "AC2", "level": "MUST", "file": "tests/acceptance_ac2.rs", "description": "describe subcommand request construction and response parsing"},
+    {"ac_id": "AC3", "level": "MUST", "file": "tests/acceptance_ac3.rs", "description": "read_text uses OCR system prompt"},
+    {"ac_id": "AC4", "level": "MUST", "file": "tests/acceptance_ac4.rs", "description": "find_in_image returns {found, where_natural_language}"},
+    {"ac_id": "AC5", "level": "MUST", "file": "tests/acceptance_ac5.rs", "description": "region defaults to focused window, full-screen is opt-in"},
+    {"ac_id": "AC6", "level": "MUST", "file": "tests/acceptance_ac6.rs", "description": "janitor deletes screenshots older than 60s"},
+    {"ac_id": "AC7", "level": "MUST", "file": "tests/acceptance_ac7.rs", "description": "101st call returns budget_exceeded"},
+    {"ac_id": "AC8", "level": "SHOULD", "file": "tests/acceptance_ac8.rs", "description": "telemetry log entry format and append"},
+    {"ac_id": "AC9", "level": "MAY", "file": "tests/acceptance_ac9.rs", "description": "model CLI flag parsing"}
+  ]
+}
